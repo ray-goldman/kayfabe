@@ -33,6 +33,7 @@ const { analyzeCSharpFile } = require('./parsers/csharp/coverage');
 const { analyzeDotnetSummaries } = require('./dotnet/analysis');
 const { buildDotnetRoutes, middlewareOrder } = require('./dotnet/authorization');
 const { analyzeRustProject } = require('./parsers/rust/analysis');
+const { analyzeLuaFile } = require('./lua-source');
 
 const MAX_LINE = 2000;
 const WRAPPED = new RegExp('^\\s*(?:await\\s+)?' + SANITIZERS.source.replace(/^\\\\b/, '') + '[\\s\\S]*\\)\\s*$', 'i');
@@ -304,6 +305,11 @@ async function scan(root, opts = {}) {
     if (isManifest(f.rel)) manifestFiles.push({ rel: f.rel, raw: text });
     const vendored = !opts.includeVendored && isVendoredAsset(f.rel, text);
     fileData.get(f.rel).vendored = vendored;
+    if (lang === 'lua' && !vendored && (opts.includeTests || !isTestPath(relLogical))) {
+      const result = analyzeLuaFile(text);
+      fileData.get(f.rel).luaCoverage = result.coverage;
+      for (const finding of result.findings) raw.push({ ...finding, file: f.rel, source: 'sast' });
+    }
     if(lang==='rust'&&!vendored&&(opts.includeTests||!isTestPath(relLogical))) {
       rustBytes+=Buffer.byteLength(text);
       if(rustSources.length<4096&&rustBytes<=32*1024*1024)rustSources.push({file:f.rel,raw:text});
@@ -320,7 +326,7 @@ async function scan(root, opts = {}) {
       }
     }
     raw.push(...applyConfigRules(f.rel, lang, text, rawLines, codeLines, scriptProject));
-    if (lang && lang !== 'rust' && !isLock && !vendored) {
+    if (lang && lang !== 'rust' && lang !== 'lua' && !isLock && !vendored) {
       fileData.get(f.rel).sourceAnalyzed = true;
       const taint = analyzeTaint(codeLines, lang);
       raw.push(...applyCodeRules(f.rel, lang, text, codeLines, taint, javaProject, scriptProject, opts));
