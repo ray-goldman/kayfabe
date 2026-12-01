@@ -1,0 +1,1 @@
+{"id":"a05-lua-code","owasp":"A05","cwe":[94],"description":"Request-controlled text reaches Lua load; the fixed version dispatches named actions.","expect":["LUA-CODE-001"]}

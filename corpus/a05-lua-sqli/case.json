@@ -1,0 +1,1 @@
+{"id":"a05-lua-sqli","owasp":"A05","cwe":[89],"description":"OpenResty MySQL query text concatenates request data; the fixed version quotes the SQL literal.","expect":["LUA-SQLI-001"]}

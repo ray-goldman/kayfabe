@@ -12,6 +12,7 @@ const CODE_RULES = [
   ...require('./go_ruby_csharp'),
   ...require('./csharp'),
   ...require('./rust'),
+  ...require('./lua'),
 ];
 
 const SUPPLY_RULES = [
