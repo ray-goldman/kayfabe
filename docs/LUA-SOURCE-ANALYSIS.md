@@ -1,6 +1,25 @@
 # Bounded Lua analysis
 
-Kayfabe recognizes `.lua` files and checks three narrow source-to-sink paths:
+Kayfabe recognizes `.lua` files and reports partial source coverage for them.
+
+## Scan a Lua project
+
+Install the [current release](../README.md#quick-start), then run:
+
+```sh
+kayfabe scan ./my-lua-project --out ./reports/lua
+kayfabe rules --lang lua
+```
+
+From a source checkout, replace `kayfabe` with `node bin/kayfabe.js`. The scan writes `findings.json`, `report.md`, `report.html`, SARIF and JUnit files in `reports/lua/`. A high-severity finding can make `scan` exit with code 1 while still writing the reports. Test and fixture paths are excluded by default; add `--include-tests` when evaluating Lua samples in those paths.
+
+The [request router](../examples/lua-request-router/README.md) is a runnable, dependency-free Lua app and a small safe scan target. The `corpus/a05-lua-*` pairs show what each rule should flag and what its fixed counterpart looks like.
+
+The recognized inputs are OpenResty `ngx.var.arg_*`, `ngx.var.request_uri`, `ngx.req.get_uri_args()`, `ngx.req.get_post_args()`, `ngx.req.get_body_data()`, and CLI `arg[index]`. A request-argument table must be indexed to supply a command or query string.
+
+## Checks
+
+The analyzer checks three narrow source-to-sink paths:
 
 | Rule | Source and sink evidence |
 |---|---|

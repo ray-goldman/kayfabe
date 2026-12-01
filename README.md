@@ -26,7 +26,13 @@ node bin/kayfabe.js audit https://github.com/org/app --ref v2.4.0
 
 `scan` reads a local directory. `audit` makes a hardened, shallow clone and scans it. Add `--osv` to query OSV.dev with dependency names and versions for additional advisory coverage. Use `--out <directory>` to choose where reports are written.
 
-To install the optional `kayfabe` command globally for your user, run `npm link` from this directory.
+To install the v1.1.0 release globally, run:
+
+```sh
+npm install --global --ignore-scripts 'git+https://github.com/ray-goldman/kayfabe.git#v1.1.0'
+```
+
+For a source checkout, run `node bin/kayfabe.js` as shown above, or run `npm link` from the checkout to expose the `kayfabe` command.
 
 ## Updates
 
@@ -48,6 +54,17 @@ The installer runs in a private temporary directory with Git configuration isola
 Reports distinguish source checks, dependency inventory and advisory coverage. Rust has [bounded reqwest TLS checks](docs/RUST-SOURCE-ANALYSIS.md), [module and cfg handling](docs/RUST-MODULES-CFG.md), and remains incomplete for the coverage gate; Cargo manifests and lockfiles have a bounded inventory parser. Use `--require-coverage` to enforce a separate coverage gate. A passing severity gate alone is not a clean security assessment. See [coverage and Cargo limits](docs/COVERAGE-AND-CARGO.md).
 
 The harness checks source code, dependency manifests, infrastructure configuration, and CI workflows. Supported languages include JavaScript and TypeScript, Python, PHP, Java and Kotlin, Go, Ruby, and C#. Lua has [bounded source checks](docs/LUA-SOURCE-ANALYSIS.md) and remains partial for the coverage gate. NuGet dependencies are read from `packages.lock.json`, `project.assets.json`, and direct `PackageReference` entries; OSV lookup for resolved NuGet versions is available with `--osv`. It also recognizes Docker, Compose, Kubernetes, nginx, Terraform, Spring properties, GitHub Actions, and HTML or template files. See [the rule reference](docs/RULES.md) for the complete list.
+
+To scan a local Lua project with the released command:
+
+```sh
+kayfabe scan ./my-lua-project --out ./reports/lua
+kayfabe rules --lang lua
+```
+
+Read `reports/lua/findings.json` or `reports/lua/report.md` for findings. Lua checks cover a bounded set of OpenResty request and CLI argument flows to dynamic code, shell commands and `resty.mysql` queries. The report marks Lua source coverage as partial; `--require-coverage` fails on a Lua-only project even when no vulnerability is found. See [Lua analysis and limits](docs/LUA-SOURCE-ANALYSIS.md).
+
+For a small Lua app to run or scan, use the [request router example](examples/lua-request-router/README.md).
 
 | OWASP category | Examples of checks |
 |---|---|
@@ -141,7 +158,7 @@ Follow [the repository instructions](AGENTS.md) when reviewing a target: treat i
 
 ## Accuracy and limits
 
-The regression corpus contains 212 vulnerable/fixed pairs written alongside the rules. Its 100% precision and recall detect regressions against those expectations; they do not establish independent detection accuracy.
+The regression corpus contains 219 vulnerable/fixed pairs written alongside the rules. Its 100% precision and recall detect regressions against those expectations; they do not establish independent detection accuracy.
 
 The latest [Java String proof cycles](docs/JAVA-STRING-PROOFS.md) have measured 2 of two rounds against the historical verified C4 baseline: Java Juliet false positives **1117 → 1117**, OWASP Java **262 → 249**. Candidate reports are fresh; all seven unchanged keys retain previously detected true positives with no new labeled false positives. Original/localized CVE results, exposed-development limits and regression-only examples remain separate.
 

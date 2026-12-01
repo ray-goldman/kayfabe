@@ -5,7 +5,7 @@ Claude Code reads this through `CLAUDE.md`; Codex reads it directly.
 
 This repo is a Node.js (≥ 20) application-security harness requiring no package installation:
 
-- **Scanner** (`bin/kayfabe.js`, `src/`) — OWASP Top 10:2025 rules for JS/TS, Python, PHP, Java/Kotlin, Go, Ruby, C#; secrets; Dockerfile/K8s/nginx/Terraform/Spring config; GitHub Actions; dependency CVEs and known-malicious releases; agent/IDE auto-run config and prompt-injection text.
+- **Scanner** (`bin/kayfabe.js`, `src/`) — OWASP Top 10:2025 rules for JS/TS, Python, PHP, Java/Kotlin, Go, Ruby, C#, and bounded Rust/Lua source checks; secrets; Dockerfile/K8s/nginx/Terraform/Spring config; GitHub Actions; dependency CVEs and known-malicious releases; agent/IDE auto-run config and prompt-injection text.
 - **Corpus** (`corpus/`) — paired `vuln/` and `fixed/` samples per category. It is the regression suite: every rule change must keep `node bin/kayfabe.js selftest` at 100 %.
 - **Triage protocol** — the scanner finds candidates; *you* decide which are real. Your verdicts are validated by the harness and merged into the final SARIF / JUnit / HTML.
 
