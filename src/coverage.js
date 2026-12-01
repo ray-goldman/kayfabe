@@ -31,7 +31,7 @@ function buildCoverage({files,fileData,skipped,truncated,limits,supply,opts,read
     }
     if(lang==='lua') {
       lua.eligibleFiles++;const r=fileData.get(f.rel)?.luaCoverage;
-      if(r){if(r.lexed){row.partiallyAnalyzedFiles=(row.partiallyAnalyzedFiles||0)+1;lua.lexedFiles++;}
+      if(r){if(r.lexed)lua.lexedFiles++;if(r.analyzed)row.partiallyAnalyzedFiles=(row.partiallyAnalyzedFiles||0)+1;
         for(const d of r.diagnostics)lua.diagnosticCounts[d]=(lua.diagnosticCounts[d]||0)+1;}
       else lua.diagnosticCounts['lua-omitted-file']=(lua.diagnosticCounts['lua-omitted-file']||0)+1;
     }
@@ -56,6 +56,7 @@ function coverageText(result) {
   const c=result.coverage;if(!c)return 'Coverage unknown: this report predates coverage reporting; rescan to measure it.';
   const cargo=c.inventory.cargo;
   const rust=c.source.rust?` Rust partial: ${c.source.rust.lexedFiles}/${c.source.rust.eligibleFiles} files tokenized, ${c.source.rust.analyzedFunctions}/${c.source.rust.discoveredFunctions} functions in the supported subset, ${c.source.rust.resolvedBuilderChains} resolved builder chains.${c.source.rust.moduleScopes!=null?` Module contexts ${c.source.rust.moduleScopes}; cfg excluded ${c.source.rust.cfgExcludedItems}, unresolved ${c.source.rust.cfgUnknownItems}.`:''}`:'';
-  return `${coverageGate(result,true).passed?'Source coverage: available checks completed':'Incomplete coverage'} — source ${c.source.analyzedFiles}/${c.source.files} selected files; unsupported ${c.source.unsupportedFiles}.${rust} Cargo inventory: ${cargo.status}, ${cargo.resolvedPackages} locked packages, ${cargo.requirements} requirements. Advisory coverage: limited; Cargo snapshot ${c.advisories.cargoSnapshot.date} (${c.advisories.cargoSnapshot.advisories} advisory); OSV ${c.advisories.online.status}.`;
+  const lua=c.source.lua?` Lua partial: ${c.source.lua.lexedFiles}/${c.source.lua.eligibleFiles} files tokenized.`:'';
+  return `${coverageGate(result,true).passed?'Source coverage: available checks completed':'Incomplete coverage'} — source ${c.source.analyzedFiles}/${c.source.files} selected files; unsupported ${c.source.unsupportedFiles}.${rust}${lua} Cargo inventory: ${cargo.status}, ${cargo.resolvedPackages} locked packages, ${cargo.requirements} requirements. Advisory coverage: limited; Cargo snapshot ${c.advisories.cargoSnapshot.date} (${c.advisories.cargoSnapshot.advisories} advisory); OSV ${c.advisories.online.status}.`;
 }
 module.exports={buildCoverage,coverageGate,coverageText,sourceLanguage};

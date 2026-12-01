@@ -1,0 +1,1 @@
+{"id":"a05-lua-command","owasp":"A05","cwe":[78],"description":"A request argument reaches a shell command; the fixed version uses an explicit action table.","expect":["LUA-CMDI-001"]}
