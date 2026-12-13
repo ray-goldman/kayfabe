@@ -446,6 +446,7 @@ async function scan(root, opts = {}) {
   const summary = summarize(findings);
   const coverage = buildCoverage({ files, fileData, skipped, truncated, limits, supply, opts, readFailures, osvStatus });
   if (coverage.source.status === 'incomplete' || coverage.inventory.cargo.status === 'incomplete') warnings.push(coverageText({ coverage }));
+  if (coverage.advisories.go.status === 'not-assessed') warnings.push(coverage.advisories.go.note);
   const dotnetRoutes = opts.dotnetProjectAnalysis ? buildDotnetRoutes(csharpSources) : null;
   const dotnetMiddleware = opts.dotnetProjectAnalysis ? csharpSources.map(x => middlewareOrder(x.source)) : null;
   return {

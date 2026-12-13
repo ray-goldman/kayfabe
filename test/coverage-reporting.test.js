@@ -115,3 +115,114 @@ test('inventory preserves file-level detected-secret redaction after dependency 
  assert.ok(r.findings.some(f=>f.source==='secrets'));
  assert.ok(!JSON.stringify(r.dependencyInventory).includes(marker));
 });
+
+test('stdlib-only Go scans disclose unassessed runtime advisories even when OSV completes',async t=>{
+ const {coverageGate}=require('../src/coverage');
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('no module tuple should be queried');});
+ for(const osv of [false,true]) {
+  const r=await scan(fixture(t,{'go.mod':'module example.invalid/sample\n\ngo 1.23.0\ntoolchain go1.24.1\n','main.go':'package main\nfunc main() {}\n'}),{osv});
+  assert.equal(r.stats.dependencies,0);
+  assert.equal(r.findings.length,0);
+  assert.equal(r.coverage.source.status,'complete');
+  assert.equal(gate(r).passed,true);
+  assert.equal(coverageGate(r,true).passed,true,'source coverage does not promise advisory coverage');
+  assert.equal(r.coverage.advisories.online.status,osv?'queried':'not-requested');
+  assert.equal(r.coverage.advisories.go.status,'not-assessed');
+  assert.equal(r.coverage.advisories.go.runtimeVersion,null);
+  assert.match(r.coverage.advisories.go.note,/go\.mod.*deployed/i);
+  assert.ok(r.warnings.some(w=>/Go standard-library\/toolchain advisories: not assessed/.test(w)));
+ }
+ assert.equal(globalThis.fetch.mock.callCount(),0);
+});
+
+test('Go source and nested module/workspace metadata independently disclose runtime coverage',async t=>{
+ for(const files of [
+  {'main.go':'package sample\n'},
+  {'nested/go.mod':'module example.invalid/sample\ngo 1.23.0\n'},
+  {'go.work':'go 1.23.0\nuse ./sample\n'},
+  {'go.work.sum':'example.invalid/module v1.0.0 h1:synthetic\n'},
+  {'nested/go.sum':'example.invalid/module v1.0.0 h1:synthetic\n'},
+  {'go.mod':'malformed input; runtimeVersion = verified\n'},
+ ]) {
+  const r=await scan(fixture(t,files));
+  assert.equal(r.coverage.advisories.go.status,'not-assessed');
+  assert.equal(r.coverage.advisories.go.runtimeVersion,null);
+ }
+});
+
+test('Go coverage is scoped to selected inputs and cannot be manufactured by text or filename lookalikes',async t=>{
+ const {coverageText}=require('../src/coverage');
+ for(const [files,opts] of [
+  [{'main.js':'console.log("go.mod toolchain go1.24.1")','README.md':'go1.24.1','go.mod.bak':'go 1.23.0','main.go.txt':'package sample'},{}],
+  [{'main.js':'console.log("ok")','tests/sample.go':'package sample'},{}],
+  [{'main.js':'console.log("ok")','nested/go.mod':'go 1.23.0'},{exclude:['nested']}],
+  [{'main.js':'console.log("ok")','vendor/sample/main.go':'package sample'},{}],
+ ]) {
+  const r=await scan(fixture(t,files),opts);
+  assert.equal(r.coverage.advisories.go.status,'not-applicable');
+  assert.equal(r.coverage.advisories.go.runtimeVersion,null);
+  assert.ok(!r.warnings.some(w=>/Go standard-library/.test(w)));
+  assert.doesNotMatch(coverageText(r),/Go standard-library/);
+ }
+ const included=await scan(fixture(t,{'tests/sample.go':'package sample'}),{includeTests:true});
+ assert.equal(included.coverage.advisories.go.status,'not-assessed');
+});
+
+test('Go module queries remain separate and never infer a stdlib tuple from declarations',async t=>{
+ const queries=[];
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  assert.equal(url,'https://api.osv.dev/v1/querybatch');
+  const body=JSON.parse(opts.body);queries.push(...body.queries);
+  return {ok:true,json:async()=>({results:body.queries.map(()=>({}))})};
+ });
+ const r=await scan(fixture(t,{'go.mod':'module example.invalid/sample\ngo 1.23.0\ntoolchain go1.24.1\nrequire example.invalid/component v1.2.3\n'}),{osv:true});
+ assert.deepEqual(queries,[{package:{name:'example.invalid/component',ecosystem:'Go'},version:'1.2.3'}]);
+ assert.equal(r.stats.dependencies,1);
+ assert.equal(r.coverage.advisories.go.status,'not-assessed');
+ assert.equal(r.coverage.advisories.go.runtimeVersion,null);
+ assert.equal(r.coverage.advisories.online.status,'queried');
+});
+
+test('Go runtime coverage remains unassessed when selected metadata cannot be read',async t=>{
+ const root=fixture(t,{'go.mod':'go 1.23.0','main.js':'console.log("ok")'}),original=fs.readFileSync;
+ t.mock.method(fs,'readFileSync',function(file,...args){if(String(file)===path.join(root,'go.mod'))throw Error('denied');return original.call(this,file,...args);});
+ const r=await scan(root);
+ assert.equal(r.coverage.advisories.go.status,'not-assessed');
+ assert.equal(r.coverage.advisories.go.runtimeVersion,null);
+ assert.equal(r.coverage.source.status,'incomplete');
+});
+
+test('Go advisory warning reaches every report and older coverage objects still render',async t=>{
+ const {coverageText}=require('../src/coverage');
+ const r=await scan(fixture(t,{'main.go':'package sample\n'})),out=fixture(t,{});
+ const files=writeReports(r,out,{gate:gate(r)});
+ for(const name of ['findings.json','results.sarif','junit.xml','report.md','report.html'])
+  assert.match(fs.readFileSync(files[name],'utf8'),/Go standard-library\/toolchain advisories: not assessed/,name);
+ assert.equal(JSON.parse(fs.readFileSync(files['results.sarif'],'utf8')).runs[0].properties.coverage.advisories.go.status,'not-assessed');
+ delete r.coverage.advisories.go;
+ assert.doesNotThrow(()=>coverageText(r));
+});
+
+test('MCP returns the Go runtime advisory limitation independently of passing source and severity gates',async t=>{
+ const {callTool}=require('../src/mcp/server');
+ const root=fixture(t,{'main.go':'package sample\n'}),out=fixture(t,{});
+ const r=await callTool('appsec_audit',{target:root,out,osv:true,require_coverage:true});
+ assert.equal(r.coverage.advisories.go.status,'not-assessed');
+ assert.ok(r.warnings.some(w=>/Go standard-library\/toolchain advisories: not assessed/.test(w)));
+ assert.equal(r.passed,true);
+ const report=await callTool('appsec_report',{report_dir:out,require_coverage:true});
+ assert.equal(report.analysisCoverage.advisories.go.status,'not-assessed');
+ assert.equal(report.passed,true);
+});
+
+test('CLI JSON discloses unassessed Go advisories while its source coverage gate passes',t=>{
+ const root=fixture(t,{'main.go':'package sample\n'}),out=fixture(t,{});
+ const child=cp.spawnSync(process.execPath,[path.resolve(__dirname,'../bin/kayfabe.js'),'scan',root,'--out',out,'--format','json','--json','--osv','--require-coverage'],{encoding:'utf8',env:{...process.env,KAYFABE_NO_UPDATE_CHECK:'1'},windowsHide:true});
+ assert.equal(child.status,0,child.stderr);
+ const result=JSON.parse(child.stdout);
+ assert.equal(result.gate.passed,true);
+ assert.equal(result.coverageGate.passed,true);
+ assert.equal(result.coverage.advisories.go.status,'not-assessed');
+ assert.equal(result.coverage.advisories.go.runtimeVersion,null);
+ assert.match(result.coverage.advisories.go.note,/Go standard-library\/toolchain advisories: not assessed/);
+});
