@@ -26,6 +26,14 @@ node bin/kayfabe.js gate reports/service --require-coverage
 
 `--require-coverage` adds a separate requirement: at least one selected source file, supported source checks for all selected known source files, no unintended omissions and no incomplete Cargo inventory. It does not require an exhaustive advisory database. Severity and coverage results are separately available as `gate` and `coverageGate`; CLI JSON also includes their combined result. `--no-gate` explicitly overrides exit enforcement. MCP `appsec_audit` and `appsec_report` accept `require_coverage` and return both gates and a combined `passed` result. Requiring coverage on a legacy report fails until it is rescanned.
 
+## Go standard-library and toolchain advisories
+
+Go module inventory does not include the embedded standard library or compiler. A standard-library-only service can report zero dependencies even when its deployed binary was built with an affected Go release. `--osv` queries observed module versions; a completed module query does not assess Go runtime advisories.
+
+New scans expose `coverage.advisories.go`: `not-assessed` when selected Go source or exact `go.mod`, `go.sum`, `go.work` or `go.work.sum` paths are observed, otherwise `not-applicable` to the observed scope. Metadata paths count even if their contents cannot be read. Excluded directories/files remain outside the selected scope. Deployed binaries are not inspected for build/runtime information; `not-applicable` does not prove the application has no Go component. `runtimeVersion` remains `null`. Neither the `go` language requirement nor the `toolchain` directive establishes which compiler built a deployed artifact, and the scanner never runs Go or the scanned program to discover it.
+
+The limitation appears as a warning in CLI/MCP scan output and in reports, independently of source and severity gates. `--require-coverage` continues to require selected source checks and Cargo inventory, not full advisory coverage. Inspect the deployed artifact's build information separately, verify its exact Go release, and assess standard-library/toolchain advisories and relevant API paths. Updating a host's compiler alone does not rebuild deployed binaries. Reports created before this field was added need a rescan to record this specific coverage status.
+
 ## Cargo inventory
 
 The scanner reads files without invoking Cargo, fetching dependencies, running build scripts or reading paths outside the selected target.
